@@ -9,6 +9,8 @@ import { RulerSide } from './components/ruler-side';
 import { SpectrogramContextProvider, useSpectrogramContext } from './hooks/use-spectrogram-context';
 import { CursorContextProvider } from './hooks/use-cursor-context';
 import { useMeta } from '@/api/metadata/queries';
+import { getDataSource } from '@/api/datasource/queries';
+import { CLIENT_TYPE_BLOB } from '@/api/Models';
 import { IQPlot } from './components/iq-plot';
 import { CyclostationaryPlot } from './components/cyclostationary-plot';
 import { FrequencyPlot } from './components/frequency-plot';
@@ -123,7 +125,15 @@ export function DisplayMetadataRaw() {
 
 export function DisplayMetaSummary() {
   const { meta } = useSpectrogramContext();
-  return <MetaViewer meta={meta} />;
+  const origin = meta?.getOrigin();
+  const isBlob = origin?.type === CLIENT_TYPE_BLOB;
+  const { data: dataSource } = getDataSource(
+    CLIENT_TYPE_BLOB,
+    origin?.account ?? '',
+    origin?.container ?? '',
+    Boolean(isBlob && origin?.account && origin?.container)
+  );
+  return <MetaViewer meta={meta} sasToken={isBlob ? dataSource?.sasToken : undefined} />;
 }
 
 enum Tab {
