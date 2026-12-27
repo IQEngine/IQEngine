@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, TileLayer, Marker, Circle, LayerGroup, Polyline } from 'react-leaflet';
 import { Icon } from 'leaflet';
@@ -13,6 +13,11 @@ function DraggableMarker({ updatePosition, defaultPosition, radius }) {
   const [draggable, setDraggable] = useState(false);
   const [position, setPosition] = useState(defaultPosition);
   const markerRef = useRef(null);
+
+  useEffect(() => {
+    setPosition(defaultPosition);
+  }, [defaultPosition.lat, defaultPosition.lng]);
+
   const eventHandlers = useMemo(
     () => ({
       dragend() {
@@ -23,7 +28,7 @@ function DraggableMarker({ updatePosition, defaultPosition, radius }) {
         }
       },
     }),
-    [radius]
+    [radius, updatePosition]
   );
   const toggleDraggable = useCallback(() => {
     setDraggable((d) => !d);
@@ -59,6 +64,8 @@ export const GeoQuery = ({
   const minRadius = 100;
   const maxRadius = 1000000;
   const [position, setPosition] = useState(defaultCenter);
+  const [latInput, setLatInput] = useState(String(defaultCenter.lat));
+  const [lonInput, setLonInput] = useState(String(defaultCenter.lng));
   const [radius, setRadius] = useState(defaultRadius);
   const [show, setShow] = useState(true);
   const queryTypes = ['captures', 'annotations'];
@@ -71,6 +78,39 @@ export const GeoQuery = ({
     handleQueryValid(queryName, valid);
   };
   const handlePositionChange = (updatedPosition) => {
+    const valid = validator({
+      lat: updatedPosition.lat,
+      lon: updatedPosition.lng,
+      radius: radius,
+      queryType: selectedQueryType,
+    });
+    setPosition(updatedPosition);
+    setLatInput(String(updatedPosition.lat));
+    setLonInput(String(updatedPosition.lng));
+    setGeoPositionUpdate('manual');
+    handleQueryValid(queryName, valid);
+  };
+
+  const handleCoordinateChange = (field: 'lat' | 'lng', rawValue: string) => {
+    if (field === 'lat') {
+      setLatInput(rawValue);
+    } else {
+      setLonInput(rawValue);
+    }
+    if (rawValue.trim() === '') {
+      return;
+    }
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) {
+      return;
+    }
+    if (field === 'lat' && (parsed < -90 || parsed > 90)) {
+      return;
+    }
+    if (field === 'lng' && (parsed < -180 || parsed > 180)) {
+      return;
+    }
+    const updatedPosition = field === 'lat' ? { lat: parsed, lng: position.lng } : { lat: position.lat, lng: parsed };
     const valid = validator({
       lat: updatedPosition.lat,
       lon: updatedPosition.lng,
@@ -112,7 +152,37 @@ export const GeoQuery = ({
             step={100}
             className="range range-success"
           />
-          <div className="badge badge-lg mb-5">Radius: {radius}m</div>
+          <div className="badge badge-lg mb-3">Radius: {radius}m</div>
+          <div className="flex flex-wrap gap-4 mb-4">
+            <label className="inline-flex items-center gap-2">
+              <span className="text-sm font-medium">Latitude:</span>
+              <input
+                type="number"
+                step="any"
+                min={-90}
+                max={90}
+                value={latInput}
+                onChange={(e) => handleCoordinateChange('lat', e.target.value)}
+                aria-label="Latitude"
+                data-testid="geo-lat-input"
+                className="input input-sm input-bordered w-36 text-base-content bg-base-100"
+              />
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <span className="text-sm font-medium">Longitude:</span>
+              <input
+                type="number"
+                step="any"
+                min={-180}
+                max={180}
+                value={lonInput}
+                onChange={(e) => handleCoordinateChange('lng', e.target.value)}
+                aria-label="Longitude"
+                data-testid="geo-lon-input"
+                className="input input-sm input-bordered w-36 text-base-content bg-base-100"
+              />
+            </label>
+          </div>
           <GeoQueryTypes types={queryTypes} selected={selectedQueryType} handleSelection={setSelectedQueryType} />
           <MapContainer center={position} zoom={8} scrollWheelZoom={true}>
             <TrackView center={getCenter()} />

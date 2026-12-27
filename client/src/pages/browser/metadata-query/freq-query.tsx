@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import BandSelection from './band-selection';
+import { FrequencyInput } from '@/features/ui/frequency-input/FrequencyInput';
 
 export const FreqQuery = ({ description, validator, queryName, handleQueryValid, handleQueryInvalid }) => {
   const bands = {
@@ -30,9 +31,7 @@ export const FreqQuery = ({ description, validator, queryName, handleQueryValid,
     return handleQueryInvalid(queryName);
   }, []);
 
-  const handleFreqChange = (e) => {
-    const name = e.target.name;
-    const value = e.target.value;
+  const updateFreqBound = (name: 'from' | 'to', value: number | string) => {
     const newfreqRange = { ...freqRange };
     newfreqRange[name] = value;
     setFreqRange(newfreqRange);
@@ -42,6 +41,10 @@ export const FreqQuery = ({ description, validator, queryName, handleQueryValid,
       return handleQueryValid(queryName, valid);
     }
     return handleQueryInvalid(queryName);
+  };
+
+  const handleFreqChange = (e) => {
+    updateFreqBound(e.target.name, e.target.value);
   };
 
   const renderDividerButtonClass = () => {
@@ -78,10 +81,17 @@ export const FreqQuery = ({ description, validator, queryName, handleQueryValid,
         <div className="card bg-neutral text-neutral-content">
           <div className="card-body">
             <BandSelection selected={band[0]} handleSelection={handleSelection} bands={bands} />
-            <h3 className="text-lg">
-              From:
-              <span className="ml-2 badge badge-md badge-success">{`${freqRange.from} Hz`}</span>
-            </h3>
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <FrequencyInput
+                label="From:"
+                valueHz={freqRange.from}
+                onChangeHz={(hz) => updateFreqBound('from', hz)}
+                inputTestId="freq-lower-input"
+                unitTestId="freq-lower-unit"
+                minHz={0}
+              />
+              <span className="badge badge-md badge-success">{`${freqRange.from} Hz`}</span>
+            </div>
             <input
               data-testid="freq-lower"
               name="from"
@@ -93,10 +103,17 @@ export const FreqQuery = ({ description, validator, queryName, handleQueryValid,
               value={freqRange.from}
               className="range range-secondary w-full"
             />
-            <h3 className="text-lg">
-              To:
-              <span className="ml-2 badge badge-md badge-success">{`${freqRange.to} Hz`}</span>
-            </h3>
+            <div className="flex flex-wrap items-center gap-2 mt-2 mb-1">
+              <FrequencyInput
+                label="To:"
+                valueHz={freqRange.to}
+                onChangeHz={(hz) => updateFreqBound('to', hz)}
+                inputTestId="freq-upper-input"
+                unitTestId="freq-upper-unit"
+                minHz={0}
+              />
+              <span className="badge badge-md badge-success">{`${freqRange.to} Hz`}</span>
+            </div>
             <input
               data-testid="freq-upper"
               name="to"
