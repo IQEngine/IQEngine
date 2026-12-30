@@ -48,11 +48,37 @@ describe('createQueryClient offline support', () => {
     expect(result.current.isPaused).toBe(false);
   });
 
+  test('refetches stale queries when browser reconnects', async () => {
+    const queryClient = createQueryClient();
+    const queryFn = vi.fn().mockResolvedValueOnce('initial').mockResolvedValueOnce('reconnected');
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const { result } = renderHook(() => useQuery(['reconnect-test'], queryFn), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.data).toBe('initial');
+    });
+    expect(queryFn).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+
+    await waitFor(() => {
+      expect(result.current.data).toBe('reconnected');
+    });
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
   test('preserves default query options and per-key query defaults', () => {
     const queryClient = createQueryClient();
 
     expect(queryClient.getDefaultOptions().queries?.refetchOnWindowFocus).toBe(false);
     expect(queryClient.getDefaultOptions().queries?.networkMode).toBe('always');
+    expect(queryClient.getDefaultOptions().queries?.refetchOnReconnect).toBe(true);
     expect(queryClient.getDefaultOptions().mutations?.networkMode).toBe('always');
     expect(queryClient.getQueryDefaults(['config'])?.staleTime).toBe(1000 * 60 * 60 * 24);
     expect(queryClient.getQueryDefaults(['datasource', CLIENT_TYPE_BLOB])?.staleTime).toBe(1000 * 60);
